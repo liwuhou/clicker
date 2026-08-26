@@ -7,6 +7,7 @@ pub trait PlatformAdapter: Send + Sync {
     fn open_permission_settings(&self) -> Result<(), PlatformError>;
     fn current_pointer(&self) -> Result<Point, PlatformError>;
     fn click(&self, point: Point, button: MouseButton) -> Result<(), PlatformError>;
+    fn key_press(&self, key: &str) -> Result<(), PlatformError>;
 }
 
 pub trait GlobalHotkeyAdapter: Send + Sync {
@@ -95,6 +96,9 @@ impl PlatformAdapter for UnsupportedPlatform {
     }
 
     fn click(&self, _point: Point, _button: MouseButton) -> Result<(), PlatformError> {
+        Err(PlatformError::new("unsupported", "当前平台不受支持", false))
+    }
+    fn key_press(&self, _key: &str) -> Result<(), PlatformError> {
         Err(PlatformError::new("unsupported", "当前平台不受支持", false))
     }
 }

@@ -4,33 +4,49 @@
 
 ## ADDED Requirements
 
-### Requirement: User can configure a live-pointer click operation
+### Requirement: User can configure a mouse or keyboard repetition task
 
-The application SHALL let the user select the mouse button, interval, and execution limit before starting a task. The task SHALL always follow the current global pointer position.
+The application SHALL let the user choose mouse or keyboard mode, configure the selected mouse button or one keyboard key, interval, and execution limit before starting a task.
 
-#### Scenario: Configure the live-pointer task
-- **WHEN** the user chooses a mouse button and valid interval and execution limit
-- **THEN** the application SHALL show the task as ready without requiring a coordinate capture
+#### Scenario: Configure the live-pointer mouse task
+- **WHEN** the user chooses mouse mode with a valid button, interval, and execution limit
+- **THEN** the application SHALL show the task as ready and follow the current global pointer position for every click
+
+#### Scenario: Configure the keyboard task
+- **WHEN** the user chooses keyboard mode and selects one supported key with a valid interval and execution limit
+- **THEN** the application SHALL show the task as ready without requiring a mouse coordinate
 
 #### Scenario: Reject invalid configuration
-- **WHEN** the user attempts to start with a non-positive interval or invalid execution limit
+- **WHEN** the user attempts to start with a non-positive interval, invalid execution limit, or missing keyboard key
 - **THEN** the application SHALL refuse to start and identify the invalid setting
 
-### Requirement: User can run a bounded or continuous click task
+### Requirement: Keyboard repetition emits complete key cycles
 
-The application SHALL execute clicks at the configured interval until the requested count is reached, the user stops the task, or a safety condition stops it.
+The application SHALL emit one key-down followed by one key-up for each keyboard repetition, and SHALL stop emitting key events when the task stops or reaches a safety condition.
+
+#### Scenario: Keyboard task repeats
+- **WHEN** a keyboard task is running
+- **THEN** the application SHALL emit complete key cycles at the configured interval
+
+#### Scenario: Keyboard task stops
+- **WHEN** the user stops a keyboard task
+- **THEN** the application SHALL not leave the selected key held down and SHALL emit no further key events
+
+### Requirement: User can run a bounded or continuous repetition task
+
+The application SHALL execute the configured mouse clicks or keyboard cycles at the configured interval until the requested count is reached, the user stops the task, or a safety condition stops it.
 
 #### Scenario: Bounded task completes
-- **WHEN** a task has a finite click count and starts successfully
-- **THEN** the application SHALL stop after that number of clicks and show a completed state
+- **WHEN** a task has a finite repetition count and starts successfully
+- **THEN** the application SHALL stop after that number of repetitions and show a completed state
 
 #### Scenario: Continuous task runs
 - **WHEN** a task is configured for continuous execution and starts successfully
-- **THEN** the application SHALL continue clicking until an explicit or safety stop occurs
+- **THEN** the application SHALL continue the selected action until an explicit or safety stop occurs
 
 #### Scenario: Task is stopped by the user
 - **WHEN** the user activates the stop control during execution
-- **THEN** the application SHALL stop issuing further clicks and show a stopped state
+- **THEN** the application SHALL stop issuing mouse or keyboard events and show a stopped state
 
 ### Requirement: Application exposes reliable task state
 

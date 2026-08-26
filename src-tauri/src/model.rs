@@ -15,8 +15,15 @@ pub struct Point {
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(tag = "mode", rename_all = "camelCase")]
+pub enum RepeatAction {
+    Mouse { button: MouseButton },
+    Keyboard { key: String },
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
 pub struct ClickConfig {
-    pub button: MouseButton,
+    pub action: RepeatAction,
     pub interval_ms: u64,
     pub click_limit: Option<u64>,
     pub max_duration_ms: Option<u64>,
@@ -24,6 +31,9 @@ pub struct ClickConfig {
 
 impl ClickConfig {
     pub fn validate(&self) -> Result<(), ConfigError> {
+        if matches!(&self.action, RepeatAction::Keyboard { key } if key.trim().is_empty()) {
+            return Err(ConfigError::MissingKeyboardKey);
+        }
         if self.interval_ms == 0 {
             return Err(ConfigError::InvalidInterval);
         }
@@ -146,6 +156,7 @@ pub enum ConfigError {
     InvalidInterval,
     InvalidClickLimit,
     InvalidMaxDuration,
+    MissingKeyboardKey,
 }
 
 impl fmt::Display for ConfigError {
@@ -154,6 +165,7 @@ impl fmt::Display for ConfigError {
             Self::InvalidInterval => "点击间隔必须大于 0 毫秒",
             Self::InvalidClickLimit => "点击次数必须大于 0",
             Self::InvalidMaxDuration => "最大运行时长必须大于 0 毫秒",
+            Self::MissingKeyboardKey => "请选择一个键盘键位",
         };
         f.write_str(message)
     }

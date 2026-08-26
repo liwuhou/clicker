@@ -10,7 +10,9 @@ type PermissionStatus =
   | { status: "unsupported"; reason: string };
 
 type ClickConfig = {
-  button: "left" | "right";
+  action:
+    | { mode: "mouse"; button: "left" | "right" }
+    | { mode: "keyboard"; key: string };
   interval_ms: number;
   click_limit: number | null;
   max_duration_ms: number | null;
@@ -50,21 +52,67 @@ app.innerHTML = `
 
     <form class="panel" id="config-form">
       <div class="panel-heading">
-        <div><span class="section-kicker">01</span><h2>点击设置</h2></div>
-        <span class="muted">第一版基础能力</span>
+        <div><span class="section-kicker">01</span><h2>重复设置</h2></div>
+        <span class="muted">鼠标或键盘二选一</span>
       </div>
-      <p class="live-pointer-note">连点开启后，每次点击都会读取当前鼠标位置，移动鼠标即可改变点击位置。</p>
+      <p class="live-pointer-note" id="action-note">鼠标模式开启后，每次点击都会读取当前鼠标位置，移动鼠标即可改变点击位置。</p>
       <div class="field-grid">
-        <label class="field">
+        <label class="field full">
+          <span>重复类型</span>
+          <select id="action-mode">
+            <option value="mouse">鼠标连点</option>
+            <option value="keyboard">键盘连键</option>
+          </select>
+        </label>
+        <label class="field full" id="mouse-options">
           <span>鼠标按键</span>
           <select id="mouse-button"><option value="left">左键</option><option value="right">右键</option></select>
         </label>
+        <label class="field full" id="keyboard-options" hidden>
+          <span>键盘键位</span>
+          <select id="keyboard-key">
+            <option value="SPACE">空格</option>
+            <option value="ENTER">Enter</option>
+            <option value="TAB">Tab</option>
+            <option value="BACKSPACE">Backspace</option>
+            <option value="ESCAPE">Esc</option>
+            <option value="A">A</option>
+            <option value="B">B</option>
+            <option value="C">C</option>
+            <option value="D">D</option>
+            <option value="E">E</option>
+            <option value="F">F</option>
+            <option value="G">G</option>
+            <option value="H">H</option>
+            <option value="J">J</option>
+            <option value="K">K</option>
+            <option value="L">L</option>
+            <option value="M">M</option>
+            <option value="N">N</option>
+            <option value="O">O</option>
+            <option value="P">P</option>
+            <option value="Q">Q</option>
+            <option value="R">R</option>
+            <option value="S">S</option>
+            <option value="T">T</option>
+            <option value="U">U</option>
+            <option value="V">V</option>
+            <option value="W">W</option>
+            <option value="X">X</option>
+            <option value="Y">Y</option>
+            <option value="Z">Z</option>
+            <option value="LEFT">←</option>
+            <option value="RIGHT">→</option>
+            <option value="UP">↑</option>
+            <option value="DOWN">↓</option>
+          </select>
+        </label>
         <label class="field">
-          <span>点击间隔 <small>毫秒</small></span>
+          <span>重复间隔 <small>毫秒</small></span>
           <input id="interval" type="number" min="1" step="1" value="100" required />
         </label>
         <label class="field">
-          <span>点击次数 <small>0 = 持续</small></span>
+          <span>重复次数 <small>0 = 持续</small></span>
           <input id="click-limit" type="number" min="0" step="1" value="10" required />
         </label>
         <label class="field">
@@ -98,6 +146,10 @@ app.innerHTML = `
 `;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const actionMode = $("action-mode") as HTMLSelectElement;
+const mouseOptions = $("mouse-options");
+const keyboardOptions = $("keyboard-options");
+const actionNote = $("action-note");
 const permissionPill = $("permission-pill");
 const permissionBox = $("permission-box");
 const form = $("config-form") as HTMLFormElement;
@@ -131,7 +183,7 @@ function renderPermission() {
   if (permission.status === "granted") {
     permissionPill.textContent = "权限已就绪";
     permissionPill.dataset.state = "good";
-    permissionBox.innerHTML = `<strong>可以开始</strong><span>当前平台允许发送鼠标事件。</span>`;
+    permissionBox.innerHTML = `<strong>可以开始</strong><span>当前平台允许发送鼠标和键盘事件。</span>`;
     return;
   }
   permissionPill.textContent = permission.status === "missing" ? "需要权限" : "不受支持";
@@ -141,17 +193,29 @@ function renderPermission() {
     try { await invoke("open_permission_settings"); setFeedback("已打开系统设置，请授权后重新检查。", false); } catch (error) { setFeedback(String(error), true); }
   });
 }
+function renderActionMode() {
+  const keyboard = actionMode.value === "keyboard";
+  mouseOptions.hidden = keyboard;
+  keyboardOptions.hidden = !keyboard;
+  actionNote.textContent = keyboard
+    ? "键盘模式会重复发送完整的按下/释放事件，不会把键位保持按下。"
+    : "鼠标模式开启后，每次点击都会读取当前鼠标位置，移动鼠标即可改变点击位置。";
+}
+
 function buildConfig(): ClickConfig {
   const interval = Number(($("interval") as HTMLInputElement).value);
   const limit = Number(($("click-limit") as HTMLInputElement).value);
   const maxDuration = Number(($("max-duration") as HTMLInputElement).value);
+  const action: ClickConfig["action"] = actionMode.value === "keyboard"
+    ? { mode: "keyboard", key: ($("keyboard-key") as HTMLSelectElement).value }
+    : { mode: "mouse", button: ($("mouse-button") as HTMLSelectElement).value as "left" | "right" };
   return {
-    button: ($("mouse-button") as HTMLSelectElement).value as "left" | "right",
+    action,
     interval_ms: interval,
     click_limit: limit === 0 ? null : limit,
     max_duration_ms: maxDuration === 0 ? null : maxDuration * 60_000,
   };
-};
+}
 
 async function configureTask() {
   try {
@@ -207,6 +271,7 @@ async function registerHotkey() {
     setFeedback(`热键注册失败：${String(error)}`, true);
   }
 }
+actionMode.addEventListener("change", renderActionMode);
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   try { await toggleTask(); } catch (error) { setFeedback(String(error), true); }
@@ -229,5 +294,6 @@ void (async () => {
   }
 })();
 
+renderActionMode();
 renderPermission();
 renderStatus();

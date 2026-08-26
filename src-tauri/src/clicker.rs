@@ -1,4 +1,4 @@
-use crate::model::{ClickConfig, ConfigError, TaskState, TaskStatus};
+use crate::model::{ClickConfig, ConfigError, RepeatAction, TaskState, TaskStatus};
 use crate::platform::PlatformAdapter;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -168,14 +168,20 @@ impl ClickerEngine {
                     );
                     return;
                 }
-                let point = match platform.current_pointer() {
-                    Ok(point) => point,
-                    Err(error) => {
-                        finish(&shared, &sink, TaskState::Error, Some(error.message));
-                        return;
+                let action_result = match &config.action {
+                    RepeatAction::Mouse { button } => {
+                        let point = match platform.current_pointer() {
+                            Ok(point) => point,
+                            Err(error) => {
+                                finish(&shared, &sink, TaskState::Error, Some(error.message));
+                                return;
+                            }
+                        };
+                        platform.click(point, *button)
                     }
+                    RepeatAction::Keyboard { key } => platform.key_press(key),
                 };
-                if let Err(error) = platform.click(point, config.button) {
+                if let Err(error) = action_result {
                     finish(&shared, &sink, TaskState::Error, Some(error.message));
                     return;
                 }
@@ -316,7 +322,7 @@ impl From<ConfigError> for EngineError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{MouseButton, PermissionStatus, PlatformError, Point};
+    use crate::model::{MouseButton, PermissionStatus, PlatformError, Point, RepeatAction};
     use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU64};
     use std::sync::{Arc, Mutex, Weak};
 
@@ -338,11 +344,17 @@ mod tests {
             self.clicks.fetch_add(1, Ordering::Relaxed);
             Ok(())
         }
+        fn key_press(&self, _key: &str) -> Result<(), PlatformError> {
+            self.clicks.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        }
     }
 
     fn config(limit: Option<u64>) -> ClickConfig {
         ClickConfig {
-            button: MouseButton::Left,
+            action: RepeatAction::Mouse {
+                button: MouseButton::Left,
+            },
             interval_ms: 5,
             click_limit: limit,
             max_duration_ms: Some(500),
@@ -372,6 +384,29 @@ mod tests {
             thread::sleep(Duration::from_millis(5));
         }
         assert_eq!(clicks.load(Ordering::Relaxed), 3);
+        assert_eq!(engine.snapshot().state, TaskState::Completed);
+    }
+
+    #[test]
+    fn repeats_keyboard_key() {
+        let presses = Arc::new(AtomicU64::new(0));
+        let platform = Arc::new(FakePlatform {
+            clicks: Arc::clone(&presses),
+        });
+        let engine = ClickerEngine::new(platform, Arc::new(|_| {}));
+        let mut value = config(Some(2));
+        value.action = RepeatAction::Keyboard {
+            key: "SPACE".into(),
+        };
+        engine.configure(value).unwrap();
+        engine.start().unwrap();
+        for _ in 0..50 {
+            if engine.snapshot().state == TaskState::Completed {
+                break;
+            }
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(presses.load(Ordering::Relaxed), 2);
         assert_eq!(engine.snapshot().state, TaskState::Completed);
     }
 
@@ -421,6 +456,9 @@ mod tests {
                 .lock()
                 .expect("points lock poisoned")
                 .push(point);
+            Ok(())
+        }
+        fn key_press(&self, _key: &str) -> Result<(), PlatformError> {
             Ok(())
         }
     }
@@ -473,6 +511,9 @@ mod tests {
         }
         fn click(&self, _point: Point, _button: MouseButton) -> Result<(), PlatformError> {
             self.clicks.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        }
+        fn key_press(&self, _key: &str) -> Result<(), PlatformError> {
             Ok(())
         }
     }

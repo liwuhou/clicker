@@ -78,4 +78,72 @@ impl PlatformAdapter for MacosPlatform {
         up_event.post(CGEventTapLocation::HID);
         Ok(())
     }
+    fn key_press(&self, key: &str) -> Result<(), PlatformError> {
+        let key_code = mac_key_code(key)?;
+        let down = CGEvent::new_keyboard_event(Self::source()?, key_code, true)
+            .map_err(|_| platform_error("key", "无法创建 macOS 按下事件", true))?;
+        let up = CGEvent::new_keyboard_event(Self::source()?, key_code, false)
+            .map_err(|_| platform_error("key", "无法创建 macOS 释放事件", true))?;
+        down.post(CGEventTapLocation::HID);
+        up.post(CGEventTapLocation::HID);
+        Ok(())
+    }
+}
+
+fn mac_key_code(key: &str) -> Result<u16, PlatformError> {
+    let code = match key.trim().to_ascii_uppercase().as_str() {
+        "A" => 0,
+        "S" => 1,
+        "D" => 2,
+        "F" => 3,
+        "H" => 4,
+        "G" => 5,
+        "Z" => 6,
+        "X" => 7,
+        "C" => 8,
+        "V" => 9,
+        "B" => 11,
+        "Q" => 12,
+        "W" => 13,
+        "E" => 14,
+        "R" => 15,
+        "Y" => 16,
+        "T" => 17,
+        "1" => 18,
+        "2" => 19,
+        "3" => 20,
+        "4" => 21,
+        "6" => 22,
+        "5" => 23,
+        "9" => 25,
+        "7" => 26,
+        "8" => 28,
+        "0" => 29,
+        "O" => 31,
+        "U" => 32,
+        "I" => 34,
+        "P" => 35,
+        "L" => 37,
+        "J" => 38,
+        "K" => 40,
+        "N" => 45,
+        "M" => 46,
+        "SPACE" => 49,
+        "TAB" => 48,
+        "ENTER" => 36,
+        "BACKSPACE" => 51,
+        "ESCAPE" => 53,
+        "LEFT" => 123,
+        "RIGHT" => 124,
+        "DOWN" => 125,
+        "UP" => 126,
+        _ => {
+            return Err(platform_error(
+                "key",
+                format!("不支持的 macOS 键位：{key}"),
+                false,
+            ))
+        }
+    };
+    Ok(code)
 }

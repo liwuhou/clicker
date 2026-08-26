@@ -4,8 +4,9 @@ use crate::platform::PlatformAdapter;
 use std::mem::size_of;
 use windows_sys::Win32::Foundation::POINT;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-    SendInput, INPUT, INPUT_0, INPUT_MOUSE, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP,
-    MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP, MOUSEINPUT,
+    SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYEVENTF_KEYUP,
+    MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP,
+    MOUSEINPUT,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{GetCursorPos, SetCursorPos};
 
@@ -85,4 +86,80 @@ impl PlatformAdapter for WindowsPlatform {
         }
         Ok(())
     }
+
+    fn key_press(&self, key: &str) -> Result<(), PlatformError> {
+        let virtual_key = windows_virtual_key(key)?;
+        let events = [
+            INPUT {
+                r#type: INPUT_KEYBOARD,
+                Anonymous: INPUT_0 {
+                    ki: KEYBDINPUT {
+                        wVk: virtual_key,
+                        wScan: 0,
+                        dwFlags: 0,
+                        time: 0,
+                        dwExtraInfo: 0,
+                    },
+                },
+            },
+            INPUT {
+                r#type: INPUT_KEYBOARD,
+                Anonymous: INPUT_0 {
+                    ki: KEYBDINPUT {
+                        wVk: virtual_key,
+                        wScan: 0,
+                        dwFlags: KEYEVENTF_KEYUP,
+                        time: 0,
+                        dwExtraInfo: 0,
+                    },
+                },
+            },
+        ];
+        let sent = unsafe {
+            SendInput(
+                events.len() as u32,
+                events.as_ptr(),
+                size_of::<INPUT>() as i32,
+            )
+        };
+        if sent != events.len() as u32 {
+            return Err(platform_error("key", "Windows 拒绝了键盘输入事件", true));
+        }
+        Ok(())
+    }
+}
+
+fn windows_virtual_key(key: &str) -> Result<u16, PlatformError> {
+    let normalized = key.trim().to_ascii_uppercase();
+    let value = match normalized.as_str() {
+        "SPACE" => 0x20,
+        "ENTER" => 0x0D,
+        "TAB" => 0x09,
+        "BACKSPACE" => 0x08,
+        "ESCAPE" => 0x1B,
+        "LEFT" => 0x25,
+        "UP" => 0x26,
+        "RIGHT" => 0x27,
+        "DOWN" => 0x28,
+        _ if normalized.len() == 1 && (b'A'..=b'Z').contains(&normalized.as_bytes()[0]) => {
+            normalized.as_bytes()[0] as u16
+        }
+        _ if normalized.len() == 1 && (b'0'..=b'9').contains(&normalized.as_bytes()[0]) => {
+            normalized.as_bytes()[0] as u16
+        }
+        _ if normalized.starts_with('F')
+            && normalized[1..].parse::<u16>().is_ok()
+            && (1..=12).contains(&normalized[1..].parse::<u16>().unwrap()) =>
+        {
+            0x70 + normalized[1..].parse::<u16>().unwrap() - 1
+        }
+        _ => {
+            return Err(platform_error(
+                "key",
+                format!("不支持的 Windows 键位：{key}"),
+                false,
+            ))
+        }
+    };
+    Ok(value)
 }
