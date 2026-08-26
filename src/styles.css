@@ -30,6 +30,7 @@ h1 { font-size: clamp(44px, 10vw, 68px); letter-spacing: -.08em; line-height: .8
 .status-copy .label, .muted, .panel-note, .hint, footer, small { color: #94938b; font-size: 12px; }
 .status-copy strong { font-size: 15px; margin-top: 3px; }
 .status-copy span:last-child { color: #b4b3aa; font-size: 12px; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-pointer-note { background: #292b27; border: 1px solid #3a3d36; border-radius: 10px; color: #aaa99f; font-size: 12px; line-height: 1.5; margin: -5px 0 16px; padding: 10px 12px; }
 .click-count { color: #d1ceb9; font-variant-numeric: tabular-nums; font-size: 12px; }
 .panel { background: #20221f; border: 1px solid #333730; border-radius: 18px; margin-bottom: 18px; padding: 20px; }
 .panel-heading { align-items: center; display: flex; justify-content: space-between; margin-bottom: 20px; }
@@ -42,8 +43,6 @@ h2 { font-size: 16px; letter-spacing: -.02em; margin: 0; }
 .field > span { color: #b8b6ac; font-size: 12px; }
 input, select { background: #171917; border: 1px solid #3a3d36; border-radius: 9px; color: #f0eee7; min-height: 40px; outline: none; padding: 0 11px; width: 100%; }
 input:focus, select:focus { border-color: #82b693; box-shadow: 0 0 0 3px rgba(130, 182, 147, .1); }
-.coordinate-row { align-items: end; display: grid; gap: 10px; grid-template-columns: 1fr 1fr auto; }
-.capture { height: 40px; white-space: nowrap; }
 .permission-box { align-items: center; background: #292b27; border: 1px solid #3a3d36; border-radius: 11px; display: flex; gap: 9px; margin-top: 18px; min-height: 48px; padding: 10px 12px; }
 .permission-box > * { display: block; }
 .permission-box strong { color: #dddacf; font-size: 12px; }
@@ -70,7 +69,6 @@ footer { display: flex; gap: 9px; justify-content: center; padding: 6px 0; }
 @media (max-width: 520px) {
   .shell { width: min(100% - 28px, 620px); padding-top: 28px; }
   .hero { align-items: start; flex-direction: column; gap: 18px; }
-  .field-grid, .coordinate-row { grid-template-columns: 1fr; }
+  .field-grid { grid-template-columns: 1fr; }
   .field.full { grid-column: auto; }
-  .capture { width: 100%; }
 }

@@ -126,15 +126,6 @@ impl ClickerEngine {
                 EngineError::NotReady("当前平台没有可用的点击权限".into()),
             ));
         }
-        let target = match self.platform.resolve_target(&config) {
-            Ok(target) => target,
-            Err(error) => {
-                return Err(self.fail_start(&cancel, EngineError::Platform(error.message)))
-            }
-        };
-        if cancel.load(Ordering::Acquire) {
-            return Err(self.fail_start(&cancel, EngineError::NotReady("已停止".into())));
-        }
 
         let status = {
             let mut shared = self.shared.lock().expect("clicker state lock poisoned");
@@ -177,7 +168,14 @@ impl ClickerEngine {
                     );
                     return;
                 }
-                if let Err(error) = platform.click(target, config.button) {
+                let point = match platform.current_pointer() {
+                    Ok(point) => point,
+                    Err(error) => {
+                        finish(&shared, &sink, TaskState::Error, Some(error.message));
+                        return;
+                    }
+                };
+                if let Err(error) = platform.click(point, config.button) {
                     finish(&shared, &sink, TaskState::Error, Some(error.message));
                     return;
                 }
@@ -318,8 +316,8 @@ impl From<ConfigError> for EngineError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{ClickTarget, MouseButton, PermissionStatus, PlatformError, Point};
-    use std::sync::atomic::{AtomicBool, AtomicU64};
+    use crate::model::{MouseButton, PermissionStatus, PlatformError, Point};
+    use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU64};
     use std::sync::{Arc, Mutex, Weak};
 
     struct FakePlatform {
@@ -344,9 +342,6 @@ mod tests {
 
     fn config(limit: Option<u64>) -> ClickConfig {
         ClickConfig {
-            target: ClickTarget::Fixed {
-                point: Point { x: 10, y: 20 },
-            },
             button: MouseButton::Left,
             interval_ms: 5,
             click_limit: limit,
@@ -403,6 +398,59 @@ mod tests {
         assert_eq!(clicks.load(Ordering::Relaxed), count);
     }
 
+    struct MovingPointerPlatform {
+        next_x: AtomicI32,
+        points: Arc<Mutex<Vec<Point>>>,
+    }
+
+    impl PlatformAdapter for MovingPointerPlatform {
+        fn permission_status(&self) -> PermissionStatus {
+            PermissionStatus::Granted
+        }
+        fn open_permission_settings(&self) -> Result<(), PlatformError> {
+            Ok(())
+        }
+        fn current_pointer(&self) -> Result<Point, PlatformError> {
+            Ok(Point {
+                x: self.next_x.fetch_add(1, Ordering::Relaxed),
+                y: 20,
+            })
+        }
+        fn click(&self, point: Point, _button: MouseButton) -> Result<(), PlatformError> {
+            self.points
+                .lock()
+                .expect("points lock poisoned")
+                .push(point);
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn reads_pointer_before_each_click() {
+        let points = Arc::new(Mutex::new(Vec::new()));
+        let platform = Arc::new(MovingPointerPlatform {
+            next_x: AtomicI32::new(10),
+            points: Arc::clone(&points),
+        });
+        let engine = ClickerEngine::new(platform, Arc::new(|_| {}));
+        engine.configure(config(Some(3))).unwrap();
+        engine.start().unwrap();
+        for _ in 0..50 {
+            if engine.snapshot().state == TaskState::Completed {
+                break;
+            }
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(
+            points.lock().expect("points lock poisoned").as_slice(),
+            &[
+                Point { x: 10, y: 20 },
+                Point { x: 11, y: 20 },
+                Point { x: 12, y: 20 },
+            ]
+        );
+    }
+
     struct SlowPointerPlatform {
         entered: Arc<AtomicBool>,
         release: Arc<AtomicBool>,
@@ -440,8 +488,7 @@ mod tests {
             clicks: Arc::clone(&clicks),
         });
         let engine = Arc::new(ClickerEngine::new(platform, Arc::new(|_| {})));
-        let mut value = config(Some(1));
-        value.target = ClickTarget::CurrentPointer;
+        let value = config(Some(1));
         engine.configure(value).unwrap();
 
         let first = Arc::clone(&engine);

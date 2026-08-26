@@ -4,17 +4,13 @@
 
 ## ADDED Requirements
 
-### Requirement: User can configure a click operation
+### Requirement: User can configure a live-pointer click operation
 
-The application SHALL let the user select the click target mode, mouse button, interval, and execution limit before starting a task.
+The application SHALL let the user select the mouse button, interval, and execution limit before starting a task. The task SHALL always follow the current global pointer position.
 
-#### Scenario: Configure a fixed-coordinate task
-- **WHEN** the user selects fixed-coordinate mode and records a screen position
-- **THEN** the application SHALL display the selected position and use it for subsequent clicks
-
-#### Scenario: Configure a current-pointer task
-- **WHEN** the user selects current-pointer mode and starts a task
-- **THEN** the application SHALL click at the pointer position captured for that task
+#### Scenario: Configure the live-pointer task
+- **WHEN** the user chooses a mouse button and valid interval and execution limit
+- **THEN** the application SHALL show the task as ready without requiring a coordinate capture
 
 #### Scenario: Reject invalid configuration
 - **WHEN** the user attempts to start with a non-positive interval or invalid execution limit

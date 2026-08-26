@@ -3,9 +3,7 @@ mod model;
 mod platform;
 
 use clicker::{ClickerEngine, EngineError};
-use model::{
-    AppSnapshot, ClickConfig, HotkeyBinding, HotkeyStatus, PermissionStatus, Point, TaskStatus,
-};
+use model::{AppSnapshot, ClickConfig, HotkeyBinding, HotkeyStatus, PermissionStatus, TaskStatus};
 use platform::{GlobalHotkeyAdapter, PlatformAdapter, TauriGlobalHotkeyAdapter};
 use std::sync::{Arc, Mutex};
 use tauri::image::Image;
@@ -76,14 +74,6 @@ fn stop(state: State<'_, AppState>) -> TaskStatus {
 #[tauri::command]
 fn snapshot(state: State<'_, AppState>) -> TaskStatus {
     state.engine.snapshot()
-}
-
-#[tauri::command]
-fn capture_pointer(state: State<'_, AppState>) -> Result<Point, String> {
-    state
-        .platform
-        .current_pointer()
-        .map_err(|error| error.message)
 }
 
 #[tauri::command]
@@ -178,7 +168,6 @@ pub fn run() {
             start,
             stop,
             snapshot,
-            capture_pointer,
             permission_status,
             open_permission_settings,
             register_hotkey,

@@ -3,7 +3,6 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
 type TaskState = "idle" | "configured" | "starting" | "running" | "stopping" | "completed" | "stopped" | "error";
-type Point = { x: number; y: number };
 type TaskStatus = { state: TaskState; clickCount: number; message?: string | null };
 type PermissionStatus =
   | { status: "granted" }
@@ -11,7 +10,6 @@ type PermissionStatus =
   | { status: "unsupported"; reason: string };
 
 type ClickConfig = {
-  target: { mode: "fixed"; point: Point } | { mode: "currentPointer" };
   button: "left" | "right";
   interval_ms: number;
   click_limit: number | null;
@@ -28,7 +26,6 @@ let registeredHotkey: string | null = null;
 let hotkeyState = "未注册";
 let hotkeyPressed = false;
 let feedback = "";
-let fixedPoint: Point = { x: 0, y: 0 };
 
 app.innerHTML = `
   <section class="shell">
@@ -56,19 +53,8 @@ app.innerHTML = `
         <div><span class="section-kicker">01</span><h2>点击设置</h2></div>
         <span class="muted">第一版基础能力</span>
       </div>
+      <p class="live-pointer-note">连点开启后，每次点击都会读取当前鼠标位置，移动鼠标即可改变点击位置。</p>
       <div class="field-grid">
-        <label class="field full">
-          <span>点击目标</span>
-          <select id="target-mode">
-            <option value="currentPointer">开始时的当前鼠标位置</option>
-            <option value="fixed">固定屏幕坐标</option>
-          </select>
-        </label>
-        <div class="coordinate-row full" id="coordinate-row" hidden>
-          <label class="field"><span>X 坐标</span><input id="point-x" type="number" step="1" value="0" /></label>
-          <label class="field"><span>Y 坐标</span><input id="point-y" type="number" step="1" value="0" /></label>
-          <button class="button secondary capture" type="button" id="capture-point">捕获当前位置</button>
-        </div>
         <label class="field">
           <span>鼠标按键</span>
           <select id="mouse-button"><option value="left">左键</option><option value="right">右键</option></select>
@@ -112,8 +98,6 @@ app.innerHTML = `
 `;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const targetMode = $("target-mode") as HTMLSelectElement;
-const coordinateRow = $("coordinate-row");
 const permissionPill = $("permission-pill");
 const permissionBox = $("permission-box");
 const form = $("config-form") as HTMLFormElement;
@@ -157,20 +141,17 @@ function renderPermission() {
     try { await invoke("open_permission_settings"); setFeedback("已打开系统设置，请授权后重新检查。", false); } catch (error) { setFeedback(String(error), true); }
   });
 }
-
 function buildConfig(): ClickConfig {
   const interval = Number(($("interval") as HTMLInputElement).value);
   const limit = Number(($("click-limit") as HTMLInputElement).value);
   const maxDuration = Number(($("max-duration") as HTMLInputElement).value);
-  const target = targetMode.value === "fixed" ? { mode: "fixed" as const, point: fixedPoint } : { mode: "currentPointer" as const };
   return {
-    target,
     button: ($("mouse-button") as HTMLSelectElement).value as "left" | "right",
     interval_ms: interval,
     click_limit: limit === 0 ? null : limit,
     max_duration_ms: maxDuration === 0 ? null : maxDuration * 60_000,
   };
-}
+};
 
 async function configureTask() {
   try {
@@ -226,20 +207,6 @@ async function registerHotkey() {
     setFeedback(`热键注册失败：${String(error)}`, true);
   }
 }
-
-targetMode.addEventListener("change", () => {
-  coordinateRow.hidden = targetMode.value !== "fixed";
-});
-$("point-x").addEventListener("input", (event) => { fixedPoint.x = Number((event.target as HTMLInputElement).value); });
-$("point-y").addEventListener("input", (event) => { fixedPoint.y = Number((event.target as HTMLInputElement).value); });
-$("capture-point").addEventListener("click", async () => {
-  try {
-    fixedPoint = await invoke<Point>("capture_pointer");
-    ($("point-x") as HTMLInputElement).value = String(fixedPoint.x);
-    ($("point-y") as HTMLInputElement).value = String(fixedPoint.y);
-    setFeedback(`已捕获坐标 (${fixedPoint.x}, ${fixedPoint.y})。`, false);
-  } catch (error) { setFeedback(String(error), true); }
-});
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   try { await toggleTask(); } catch (error) { setFeedback(String(error), true); }

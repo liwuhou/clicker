@@ -8,7 +8,7 @@
 
 - [ ] 2.1 Implement the Windows mouse injection adapter with left/right click support and structured failure reporting, then verify clicks and denied-input errors on Windows
 - [ ] 2.2 Implement the macOS mouse event adapter with Accessibility permission detection and system-settings navigation, then verify authorized clicks and missing-permission guidance on macOS
-- [ ] 2.3 Implement fixed-coordinate capture and current-pointer capture with a single global-coordinate model, then verify multi-monitor and Retina-scaled scenarios on both platforms
+- [ ] 2.3 Implement live-pointer capture before every click, then verify moving the pointer changes the click location on both platforms
 - [ ] 2.4 Implement configurable native global hotkey registration, conflict reporting, permission retry, and one-activation debouncing, then verify unfocused start/stop behavior on Windows and macOS
 
 ## 3. Clicker Runtime

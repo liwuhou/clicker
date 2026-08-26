@@ -1,4 +1,4 @@
-use crate::model::{ClickConfig, MouseButton, PermissionStatus, PlatformError, Point};
+use crate::model::{MouseButton, PermissionStatus, PlatformError, Point};
 use tauri::{AppHandle, Emitter, Runtime};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
@@ -7,12 +7,6 @@ pub trait PlatformAdapter: Send + Sync {
     fn open_permission_settings(&self) -> Result<(), PlatformError>;
     fn current_pointer(&self) -> Result<Point, PlatformError>;
     fn click(&self, point: Point, button: MouseButton) -> Result<(), PlatformError>;
-    fn resolve_target(&self, config: &ClickConfig) -> Result<Point, PlatformError> {
-        match &config.target {
-            crate::model::ClickTarget::Fixed { point } => Ok(*point),
-            crate::model::ClickTarget::CurrentPointer => self.current_pointer(),
-        }
-    }
 }
 
 pub trait GlobalHotkeyAdapter: Send + Sync {

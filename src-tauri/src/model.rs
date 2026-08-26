@@ -15,15 +15,7 @@ pub struct Point {
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
-#[serde(tag = "mode", rename_all = "camelCase")]
-pub enum ClickTarget {
-    Fixed { point: Point },
-    CurrentPointer,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
 pub struct ClickConfig {
-    pub target: ClickTarget,
     pub button: MouseButton,
     pub interval_ms: u64,
     pub click_limit: Option<u64>,
