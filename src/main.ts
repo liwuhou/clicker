@@ -197,6 +197,14 @@ function renderActionMode() {
   const keyboard = actionMode.value === "keyboard";
   mouseOptions.hidden = keyboard;
   keyboardOptions.hidden = !keyboard;
+  mouseOptions.setAttribute("aria-hidden", String(keyboard));
+  keyboardOptions.setAttribute("aria-hidden", String(!keyboard));
+  mouseOptions.querySelectorAll("select, input").forEach((control) => {
+    (control as HTMLInputElement | HTMLSelectElement).disabled = keyboard;
+  });
+  keyboardOptions.querySelectorAll("select, input").forEach((control) => {
+    (control as HTMLInputElement | HTMLSelectElement).disabled = !keyboard;
+  });
   actionNote.textContent = keyboard
     ? "键盘模式会重复发送完整的按下/释放事件，不会把键位保持按下。"
     : "鼠标模式开启后，每次点击都会读取当前鼠标位置，移动鼠标即可改变点击位置。";
