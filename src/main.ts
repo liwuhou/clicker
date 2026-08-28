@@ -27,6 +27,9 @@ let hotkey = "CommandOrControl+Shift+C";
 let registeredHotkey: string | null = null;
 let hotkeyState = "未注册";
 let hotkeyPressed = false;
+let hotkeyCaptureActive = false;
+let hotkeyCaptureGuardUntil = 0;
+let hotkeyBeforeCapture = hotkey;
 let feedback = "";
 
 app.innerHTML = `
@@ -135,10 +138,10 @@ app.innerHTML = `
       </div>
       <p class="panel-note">应用失去焦点后仍可用。按一次开始，再按一次停止。</p>
       <div class="hotkey-row">
-        <input id="hotkey" value="CommandOrControl+Shift+C" aria-label="全局热键" />
+        <input id="hotkey" value="CommandOrControl+Shift+C" aria-describedby="hotkey-help" aria-label="全局热键，点击后按下组合键录制" autocomplete="off" readonly spellcheck="false" />
         <button class="button secondary" id="register-hotkey" type="button">注册热键</button>
       </div>
-      <p class="hint">格式示例：<code>CommandOrControl+Shift+C</code>。热键冲突时任务保持停止。</p>
+      <p class="hint" id="hotkey-help">点击输入框后按下组合键；<code>Esc</code> 取消。录制完成后点击“注册热键”检测冲突。</p>
     </section>
 
     <footer><span>停止按钮始终可用</span><span>•</span><span>系统权限由平台控制</span></footer>
@@ -156,6 +159,7 @@ const form = $("config-form") as HTMLFormElement;
 const toggleButton = $("toggle-task") as HTMLButtonElement;
 const stopButton = $("stop-task") as HTMLButtonElement;
 const feedbackElement = $("feedback");
+const hotkeyInput = $("hotkey") as HTMLInputElement;
 
 function setFeedback(message: string, error = false) {
   feedback = message;
@@ -246,7 +250,7 @@ async function toggleTask() {
 }
 
 async function handleHotkey() {
-  if (hotkeyPressed) return;
+  if (hotkeyCaptureActive || Date.now() < hotkeyCaptureGuardUntil || hotkeyPressed) return;
   hotkeyPressed = true;
   try {
     const current = await invoke<TaskStatus>("snapshot");
@@ -259,10 +263,66 @@ async function handleHotkey() {
   }
 }
 
+function hotkeyKeyName(event: KeyboardEvent): string | null {
+  if (event.key.length === 1 && /^[a-z0-9]$/i.test(event.key)) return event.key.toUpperCase();
+  const names: Record<string, string> = {
+    Space: "Space",
+    Enter: "Enter",
+    Tab: "Tab",
+    Backspace: "Backspace",
+    Escape: "Escape",
+    ArrowLeft: "ArrowLeft",
+    ArrowRight: "ArrowRight",
+    ArrowUp: "ArrowUp",
+    ArrowDown: "ArrowDown",
+  };
+  if (names[event.code]) return names[event.code];
+  return /^F(?:[1-9]|1[0-2])$/.test(event.key) ? event.key : null;
+}
+
+function captureHotkey(event: KeyboardEvent): string | null {
+  const key = hotkeyKeyName(event);
+  if (!key) return null;
+  const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent);
+  const modifiers: string[] = [];
+  if (isMac) {
+    if (event.metaKey) modifiers.push("CommandOrControl");
+    if (event.ctrlKey) modifiers.push("Control");
+  } else if (event.ctrlKey) {
+    modifiers.push("CommandOrControl");
+  }
+  if (event.altKey) modifiers.push("Alt");
+  if (event.shiftKey) modifiers.push("Shift");
+  if (modifiers.length === 0 && !/^F(?:[1-9]|1[0-2])$/.test(key)) return null;
+  return [...modifiers, key].join("+");
+}
+
+function endHotkeyCapture(value?: string) {
+  if (!hotkeyCaptureActive) return;
+  hotkeyCaptureActive = false;
+  hotkeyCaptureGuardUntil = Date.now() + 300;
+  delete hotkeyInput.dataset.capturing;
+  hotkeyInput.setAttribute("aria-label", "全局热键，点击后按下组合键录制");
+  hotkeyInput.value = value ?? hotkeyBeforeCapture;
+}
+
+function beginHotkeyCapture() {
+  if (hotkeyCaptureActive) return;
+  hotkeyCaptureActive = true;
+  hotkeyBeforeCapture = hotkeyInput.value.trim() || hotkey;
+  hotkeyInput.dataset.capturing = "true";
+  hotkeyInput.setAttribute("aria-label", "正在录制全局热键");
+  hotkeyInput.value = "按下组合键…";
+  setFeedback("正在录制热键；按 Esc 取消。", false);
+}
+
 async function registerHotkey() {
-  const input = $("hotkey") as HTMLInputElement;
-  const next = input.value.trim();
-  if (!next) { setFeedback("请输入全局热键。", true); return; }
+  if (hotkeyCaptureActive) {
+    endHotkeyCapture();
+    return;
+  }
+  const next = hotkeyInput.value.trim();
+  if (!next) { setFeedback("请先录制一个全局热键。", true); return; }
   try {
     await invoke("register_hotkey", { binding: next });
     registeredHotkey = next;
@@ -279,6 +339,33 @@ async function registerHotkey() {
     setFeedback(`热键注册失败：${String(error)}`, true);
   }
 }
+hotkeyInput.addEventListener("focus", beginHotkeyCapture);
+hotkeyInput.addEventListener("click", beginHotkeyCapture);
+hotkeyInput.addEventListener("blur", () => {
+  if (!hotkeyCaptureActive) return;
+  endHotkeyCapture();
+  setFeedback("已取消热键录制。", false);
+});
+hotkeyInput.addEventListener("keydown", (event) => {
+  if (!hotkeyCaptureActive) return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (event.key === "Escape") {
+    endHotkeyCapture();
+    hotkeyInput.blur();
+    setFeedback("已取消热键录制。", false);
+    return;
+  }
+  if (event.repeat || ["Shift", "Control", "Meta", "Alt", "AltGraph"].includes(event.key)) return;
+  const captured = captureHotkey(event);
+  if (!captured) {
+    setFeedback("请按包含修饰键的组合，或使用 F1–F12。", true);
+    return;
+  }
+  endHotkeyCapture(captured);
+  hotkeyInput.blur();
+  setFeedback(`已录制 ${captured}；点击“注册热键”应用。`, false);
+});
 actionMode.addEventListener("change", renderActionMode);
 form.addEventListener("submit", async (event) => {
   event.preventDefault();

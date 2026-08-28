@@ -60,7 +60,8 @@ input:focus, select:focus { border-color: #82b693; box-shadow: 0 0 0 3px rgba(13
 .feedback[data-error="true"] { color: #e89888; }
 .hotkey-panel { padding-bottom: 17px; }
 .hotkey-row { display: flex; gap: 10px; }
-.hotkey-row input { flex: 1; }
+.hotkey-row input { cursor: pointer; flex: 1; }
+.hotkey-row input[data-capturing="true"] { background: #1e3027; border-color: #82b693; box-shadow: 0 0 0 3px rgba(130, 182, 147, .14); color: #b9ebc7; }
 .hotkey-row .button { min-width: 108px; }
 .panel-note { margin: -10px 0 14px; }
 .hint { margin: 11px 0 0; }
